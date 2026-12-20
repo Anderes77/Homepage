@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>RLS-Testseite</title>
+</head>
+<body>
+  <h1>Mini-Aufgabenliste</h1>
+  <p id="meldung"></p>
+
+  <form id="login">
+    <input id="email" type="email" placeholder="E-Mail" required>
+    <input id="passwort" type="password" placeholder="Passwort" required>
+    <button>Anmelden</button>
+  </form>
+
+  <section id="bereich" hidden>
+    <p>Angemeldet als <b id="wer"></b> <button id="logout">Abmelden</button></p>
+    <form id="neu">
+      <input id="titel" placeholder="Neue Aufgabe" maxlength="200" required>
+      <button>Hinzufügen</button>
+    </form>
+    <ul id="liste"></ul>
+  </section>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
