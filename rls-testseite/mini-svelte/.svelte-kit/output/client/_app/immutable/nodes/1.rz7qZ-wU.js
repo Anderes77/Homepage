@@ -1,0 +1,1 @@
+import{D as e,E as l,I as n,L as r,M as i,T as a,_ as o,h,y as c}from"../chunks/B40-Elcf.js";import{t}from"../chunks/Dygkpf40.js";var u=c(`<h1> </h1> <p> </p>`,1);function d(c,d){r(d,!0);var f=u(),p=a(f),m=l(p,!0),s=e(p,2),g=l(s,!0);i(()=>{h(m,t.status),h(g,t.error?.message)}),o(c,f),n()}export{d as component};
