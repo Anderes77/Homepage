@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { supabase } from '$lib/supabase.js';
+  import { supabase } from '#lib/supabase.js';
 
   let session = $state(null);
   let todos = $state([]);
