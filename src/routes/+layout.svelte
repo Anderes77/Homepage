@@ -30,7 +30,7 @@
 			</a>
 		{/each}
 		{#if auth.session}
-			{#if auth.isAdmin}<a href={resolve('/admin')}>Admin</a>{/if}
+			{#if auth.isAdmin && auth.aal === 'aal2'}<a href={resolve('/admin')}>Admin</a>{/if}
 			<a href={resolve('/konto')}>Konto</a>
 		{:else if auth.ready}
 			<a href={resolve('/login')}>Anmelden</a>
