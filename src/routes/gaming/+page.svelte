@@ -1,5 +1,5 @@
 <script>
-	import Platzhalter from '#lib/Platzhalter.svelte';
+	import Bereich from '#lib/Bereich.svelte';
 </script>
 
-<Platzhalter titel="PC-Gaming" />
+<Bereich id="gaming" titel="PC-Gaming" />
