@@ -63,3 +63,14 @@ nav a[aria-current='page'] { font-weight: 700; text-decoration: underline; }
 .kachel:hover { border-color: var(--akzent); }
 
 footer { color: light-dark(#666, #999); font-size: 0.9rem; }
+
+form { display: grid; gap: 0.75rem; max-width: 420px; margin-bottom: 1rem; }
+label { display: grid; gap: 0.25rem; }
+label.check { display: flex; gap: 0.5rem; align-items: flex-start; }
+input, select, textarea, button { font: inherit; padding: 0.5rem 0.6rem; border-radius: 8px; border: 1px solid var(--rand); background: var(--karte); color: var(--fg); }
+button { cursor: pointer; background: var(--akzent); color: light-dark(#fff, #10131a); border: none; width: fit-content; }
+button.gefahr { background: light-dark(#b3261e, #ff8a80); }
+button.chip { padding: 0.15rem 0.5rem; font-size: 0.85rem; margin: 0 0.25rem 0.25rem 0; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 0.4rem; border-bottom: 1px solid var(--rand); vertical-align: top; }
+code { overflow-wrap: anywhere; }
