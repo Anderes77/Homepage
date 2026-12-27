@@ -139,6 +139,9 @@
 {:else}
 	<h2>Neuer Ort</h2>
 	<form onsubmit={anlegen}>
+		{#if vomGlobus}
+			<p class="globus-hinweis">Vom Globus übernommen: Eine Adresssuche ist nicht nötig. Name und Land sind vorgeschlagen, bei Bedarf ändern und unten auf „Anlegen“ klicken.</p>
+		{/if}
 		<label>Art
 			<select bind:value={ort.kind}>
 				<option value="visited">Besucht</option>
@@ -147,9 +150,6 @@
 		</label>
 		<label>Name <input bind:value={ort.name} required /></label>
 		<label>Land <input bind:value={ort.country} required /></label>
-		{#if vomGlobus}
-			<p class="globus-hinweis">Vom Globus übernommen: Eine Adresssuche ist nicht nötig. Name und Land sind vorgeschlagen, bei Bedarf ändern und unten auf „Anlegen“ klicken.</p>
-		{/if}
 		<label>Adresse oder Ort suchen (optional)
 			<span class="suche">
 				<input bind:value={suche} placeholder="z. B. Fushimi Inari, Kyoto"
@@ -210,5 +210,13 @@
 	.suche input { flex: 1; }
 	.treffer { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.25rem; }
 	.gefunden { margin: 0; }
-	.globus-hinweis { margin: 0; padding: 0.5rem 0.75rem; border-radius: 8px; border: 1px solid var(--akzent); }
+	/* Gut sichtbar: Fläche in der Akzentfarbe getönt, kräftiger Streifen links */
+	.globus-hinweis {
+		margin: 0;
+		padding: 0.6rem 0.9rem;
+		border-left: 5px solid var(--akzent);
+		border-radius: 0 8px 8px 0;
+		background: color-mix(in srgb, var(--akzent) 18%, var(--karte));
+		font-weight: 600;
+	}
 </style>
