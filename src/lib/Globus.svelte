@@ -4,8 +4,8 @@
 	import { STIL, deutscheNamen, ladeMaplibre } from '#lib/karte.js';
 
 	/** @typedef {{ id: string, name: string, lat: number, lng: number, kind?: string }} Ort */
-	/** @type {{ orte: Ort[], onwahl: (ort: Ort) => void }} */
-	let { orte, onwahl } = $props();
+	/** @type {{ orte: Ort[], onwahl: (ort: Ort) => void, onneu?: (lat: number, lng: number) => void }} */
+	let { orte, onwahl, onneu } = $props();
 
 	/** @type {HTMLDivElement | undefined} */
 	let container = $state();
@@ -37,6 +37,26 @@
 				karte.setProjection({ type: 'globe' });
 				deutscheNamen(karte);
 			});
+
+			// Nur für Admins (onneu wird nur dann übergeben): Rechtsklick → neuen Ort hier anlegen
+			if (onneu) {
+				const neu = onneu;
+				karte.on('contextmenu', (/** @type {any} */ e) => {
+					const knopf = document.createElement('button');
+					knopf.type = 'button';
+					knopf.className = 'neu-knopf';
+					knopf.textContent = '+ Neuer Ort hier';
+					// Ohne weißen Kasten: nur der Knopf schwebt über der Stelle (Aussehen unten im style-Block)
+					const popup = new maplibregl.Popup({ closeButton: false, className: 'neu-popup', offset: 8 })
+						.setLngLat(e.lngLat)
+						.setDOMContent(knopf)
+						.addTo(karte);
+					knopf.addEventListener('click', () => {
+						popup.remove();
+						neu(Number(e.lngLat.lat.toFixed(5)), Number(e.lngLat.lng.toFixed(5)));
+					});
+				});
+			}
 
 			for (const ort of orte) {
 				const el = document.createElement('button');
@@ -79,6 +99,19 @@
 		border: 2px solid #fff;
 		background: radial-gradient(circle, #ffd94d 0 25%, #d7263d 26% 50%, #1f5fbf 51% 75%, #fff 76%);
 		box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+	}
+	/* Rechtsklick-Knopf für Admins: kein Kasten, keine Spitze, nur ein Knopf in der Akzentfarbe */
+	:global(.neu-popup .maplibregl-popup-content) {
+		background: none;
+		padding: 0;
+		box-shadow: none;
+	}
+	:global(.neu-popup .maplibregl-popup-tip) { display: none; }
+	:global(.neu-knopf) {
+		padding: 0.35rem 0.75rem;
+		border-radius: 999px;
+		font-size: 0.9rem;
+		box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
 	}
 	:global(.pin.wunsch) {
 		background: #fff;

@@ -4,6 +4,8 @@
 	import { fotoLinks } from '#lib/fotos.js';
 	import Globus from '#lib/Globus.svelte';
 	import Galerie from '#lib/Galerie.svelte';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 
 	/** @typedef {{ id: string, name: string, country: string, lat: number, lng: number, kind: string, visited_from: string | null, visited_to: string | null, report: string, place_photos: { path: string, caption: string, sort: number }[] }} Ort */
 
@@ -37,6 +39,10 @@
 		bilder = fotos.filter((f) => links[f.path]).map((f) => ({ url: links[f.path], caption: f.caption }));
 	}
 
+	// Admins mit Zwei-Faktor: Rechtsklick auf den Globus öffnet „Orte verwalten“ mit diesen Koordinaten
+	const neuerOrt = (/** @type {number} */ lat, /** @type {number} */ lng) =>
+		goto(`${resolve('/admin/orte')}?lat=${lat}&lng=${lng}`);
+
 	const datum = (/** @type {string | null} */ d) => (d ? new Date(d).toLocaleDateString('de-DE') : '');
 </script>
 
@@ -49,7 +55,8 @@
 {:else}
 	<div class="reisen">
 		<div>
-			<Globus {orte} onwahl={waehlen} />
+			<Globus {orte} onwahl={waehlen} onneu={auth.isAdmin && auth.aal === 'aal2' ? neuerOrt : undefined} />
+			{#if auth.isAdmin && auth.aal === 'aal2'}<p class="tipp">Admin: Rechtsklick auf den Globus legt dort einen neuen Ort an.</p>{/if}
 			<p class="legende"><span class="punkt besucht"></span> besucht <span class="punkt wunsch"></span> Wunschziel</p>
 		</div>
 		<aside>
@@ -77,6 +84,7 @@
 	@media (max-width: 800px) { .reisen { grid-template-columns: 1fr; } }
 	.text { white-space: pre-line; }
 	.art { font-weight: 700; color: var(--akzent); margin-top: -0.5rem; }
+	.tipp { font-size: 0.9rem; margin: 0.5rem 0 0; }
 	.legende { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; }
 	.punkt { display: inline-block; width: 14px; height: 14px; border-radius: 50%; }
 	.punkt.besucht { background: #d7263d; border: 2px solid #fff; box-shadow: 0 0 0 1px #999; }

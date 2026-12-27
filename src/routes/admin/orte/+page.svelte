@@ -2,6 +2,7 @@
 	import { supabase } from '#lib/supabase.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { verkleinern } from '#lib/bild.js';
+	import { onMount } from 'svelte';
 	import OrtWahl from '#lib/OrtWahl.svelte';
 
 	/** @type {{ id: string, name: string, status: string, kind: string }[]} */
@@ -40,6 +41,29 @@
 		gefunden = t.display_name;
 		treffer = [];
 	}
+
+	// Vom Globus (Rechtsklick „Neuen Ort hier anlegen“): Koordinaten aus der Adresse übernehmen,
+	// Name und Land einmal über Nominatim (reverse) vorschlagen. Die Werte lassen sich danach ändern.
+	onMount(async () => {
+		const p = new URLSearchParams(location.search);
+		const lat = Number(p.get('lat'));
+		const lng = Number(p.get('lng'));
+		if (!p.has('lat') || !p.has('lng') || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+		ort.lat = lat;
+		ort.lng = lng;
+		try {
+			const url = new URL('https://nominatim.openstreetmap.org/reverse');
+			url.search = new URLSearchParams({ lat: String(lat), lon: String(lng), format: 'jsonv2', zoom: '10', 'accept-language': 'de' }).toString();
+			const antwort = await fetch(url);
+			if (!antwort.ok) return;
+			const t = await antwort.json();
+			if (t.address?.country) ort.country = t.address.country;
+			if (!ort.name) ort.name = t.name || t.address?.city || t.address?.town || t.address?.village || '';
+			gefunden = t.display_name ?? '';
+		} catch {
+			// ohne Vorschlag weiter, Koordinaten sind schon eingetragen
+		}
+	});
 
 	$effect(() => {
 		if (auth.isAdmin && auth.aal === 'aal2') laden();
