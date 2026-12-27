@@ -5,7 +5,7 @@
 	import Globus from '#lib/Globus.svelte';
 	import Galerie from '#lib/Galerie.svelte';
 
-	/** @typedef {{ id: string, name: string, country: string, lat: number, lng: number, visited_from: string | null, visited_to: string | null, report: string, place_photos: { path: string, caption: string, sort: number }[] }} Ort */
+	/** @typedef {{ id: string, name: string, country: string, lat: number, lng: number, kind: string, visited_from: string | null, visited_to: string | null, report: string, place_photos: { path: string, caption: string, sort: number }[] }} Ort */
 
 	/** @type {Ort[]} */
 	let orte = $state([]);
@@ -20,7 +20,7 @@
 		if (!auth.session) return;
 		supabase
 			.from('places')
-			.select('id, name, country, lat, lng, visited_from, visited_to, report, place_photos(path, caption, sort)')
+			.select('id, name, country, lat, lng, kind, visited_from, visited_to, report, place_photos(path, caption, sort)')
 			.order('visited_from')
 			.then(({ data }) => {
 				orte = /** @type {Ort[]} */ (data ?? []);
@@ -48,10 +48,14 @@
 	<p>Lädt …</p>
 {:else}
 	<div class="reisen">
-		<Globus {orte} onwahl={waehlen} />
+		<div>
+			<Globus {orte} onwahl={waehlen} />
+			<p class="legende"><span class="punkt besucht"></span> besucht <span class="punkt wunsch"></span> Wunschziel</p>
+		</div>
 		<aside>
 			{#if gewaehlt}
 				<h2>{gewaehlt.name}, {gewaehlt.country}</h2>
+				{#if gewaehlt.kind === 'wish'}<p class="art">Wunschziel</p>{/if}
 				{#if gewaehlt.visited_from}<p>{datum(gewaehlt.visited_from)} – {datum(gewaehlt.visited_to)}</p>{/if}
 				<p class="text">{gewaehlt.report}</p>
 				{#if bilder.length}
@@ -72,4 +76,9 @@
 	.reisen { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; }
 	@media (max-width: 800px) { .reisen { grid-template-columns: 1fr; } }
 	.text { white-space: pre-line; }
+	.art { font-weight: 700; color: var(--akzent); margin-top: -0.5rem; }
+	.legende { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; }
+	.punkt { display: inline-block; width: 14px; height: 14px; border-radius: 50%; }
+	.punkt.besucht { background: #d7263d; border: 2px solid #fff; box-shadow: 0 0 0 1px #999; }
+	.punkt.wunsch { background: #fff; border: 2px dashed #d7263d; margin-left: 0.8rem; }
 </style>

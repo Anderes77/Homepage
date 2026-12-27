@@ -2,6 +2,7 @@
 	import { supabase } from '#lib/supabase.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { verkleinern } from '#lib/bild.js';
+	import OrtWahl from '#lib/OrtWahl.svelte';
 
 	/** @type {{ id: string, name: string, status: string }[]} */
 	let orte = $state([]);
@@ -65,6 +66,24 @@
 		laden();
 	}
 
+	async function loeschen(/** @type {{ id: string, name: string }} */ o) {
+		if (!confirm(`„${o.name}“ mit allen Fotos endgültig löschen?`)) return;
+		// Zuerst die Dateien im Bucket, sonst bleiben sie verwaist liegen
+		const { data: fotos } = await supabase.from('place_photos').select('path').eq('place_id', o.id);
+		if (fotos?.length) {
+			const weg = await supabase.storage.from('fotos').remove(fotos.map((f) => f.path));
+			if (weg.error) {
+				meldung = weg.error.message;
+				return;
+			}
+		}
+		// place_photos verschwinden automatisch mit (on delete cascade)
+		const { error } = await supabase.from('places').delete().eq('id', o.id);
+		meldung = error ? error.message : `„${o.name}“ gelöscht.`;
+		if (gewaehlt === o.id) gewaehlt = '';
+		laden();
+	}
+
 	async function hochladen(/** @type {SubmitEvent} */ e) {
 		e.preventDefault();
 		if (!gewaehlt || !dateien?.length) return;
@@ -111,6 +130,7 @@
 		{/if}
 		{#if gefunden}<p class="gefunden">Gewählt: {gefunden}</p>{/if}
 		<small>Suche: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende</small>
+		<OrtWahl bind:lat={ort.lat} bind:lng={ort.lng} />
 		<details>
 			<summary>Koordinaten von Hand anpassen</summary>
 			<label>Breitengrad <input type="number" step="any" bind:value={ort.lat} required /></label>
@@ -142,6 +162,7 @@
 				<button class="chip" onclick={() => veroeffentlichen(o.id, o.status === 'published' ? 'draft' : 'published')}>
 					{o.status === 'published' ? 'Zurückziehen' : 'Veröffentlichen'}
 				</button>
+				<button class="chip gefahr" onclick={() => loeschen(o)}>Löschen</button>
 			</li>
 		{/each}
 	</ul>

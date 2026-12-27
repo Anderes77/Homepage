@@ -3,7 +3,7 @@
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { STIL, deutscheNamen, ladeMaplibre } from '#lib/karte.js';
 
-	/** @typedef {{ id: string, name: string, lat: number, lng: number }} Ort */
+	/** @typedef {{ id: string, name: string, lat: number, lng: number, kind?: string }} Ort */
 	/** @type {{ orte: Ort[], onwahl: (ort: Ort) => void }} */
 	let { orte, onwahl } = $props();
 
@@ -40,9 +40,10 @@
 
 			for (const ort of orte) {
 				const el = document.createElement('button');
-				el.className = 'pin';
+				// Wunschziele bekommen einen eigenen Pin (weiß mit gestricheltem Ring)
+				el.className = ort.kind === 'wish' ? 'pin wunsch' : 'pin';
 				el.type = 'button';
-				el.setAttribute('aria-label', ort.name);
+				el.setAttribute('aria-label', ort.kind === 'wish' ? `${ort.name} (Wunschziel)` : ort.name);
 				el.addEventListener('click', () => {
 					karte.flyTo({ center: [ort.lng, ort.lat], zoom: 6, essential: true });
 					onwahl(ort);
@@ -78,5 +79,9 @@
 		border: 2px solid #fff;
 		background: radial-gradient(circle, #ffd94d 0 25%, #d7263d 26% 50%, #1f5fbf 51% 75%, #fff 76%);
 		box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+	}
+	:global(.pin.wunsch) {
+		background: #fff;
+		border: 3px dashed #d7263d;
 	}
 </style>
