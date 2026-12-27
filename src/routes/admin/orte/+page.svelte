@@ -1,112 +1,156 @@
 <script>
 	import { supabase } from '#lib/supabase.js';
 	import { auth } from '#lib/auth.svelte.js';
-	import { bereiche } from '#lib/bereiche.js';
 	import { verkleinern } from '#lib/bild.js';
 
-	/** @typedef {{ id: string, section_id: string, title: string, body: string, entry_date: string | null, cover_path: string | null, status: string }} Eintrag */
-
-	/** @type {Eintrag[]} */
-	let liste = $state([]);
-	/** @type {Eintrag | null} */
-	let aktuell = $state(null);
+	/** @type {{ id: string, name: string, status: string }[]} */
+	let orte = $state([]);
+	let ort = $state({ name: '', country: 'Japan', lat: 35.0, lng: 135.0, visited_from: '', visited_to: '', report: '', status: 'draft' });
+	let gewaehlt = $state('');
 	/** @type {FileList | undefined} */
 	let dateien = $state();
 	let meldung = $state('');
 
-	const leer = () => ({ id: '', section_id: 'projekte', title: '', body: '', entry_date: null, cover_path: null, status: 'draft' });
+	// Adresssuche über Nominatim (OpenStreetMap). Nur auf Klick, keine Autovervollständigung (Nutzungsregeln).
+	let suche = $state('');
+	/** @type {{ display_name: string, lat: string, lon: string, address?: { country?: string } }[]} */
+	let treffer = $state([]);
+	let gefunden = $state('');
+
+	async function suchen() {
+		if (suche.trim().length < 3) return;
+		const url = new URL('https://nominatim.openstreetmap.org/search');
+		url.search = new URLSearchParams({ q: suche, format: 'jsonv2', addressdetails: '1', limit: '5', 'accept-language': 'de' }).toString();
+		meldung = 'Suche …';
+		try {
+			const antwort = await fetch(url);
+			treffer = antwort.ok ? await antwort.json() : [];
+			meldung = treffer.length ? '' : 'Nichts gefunden. Anders schreiben, zum Beispiel mit Stadt und Land.';
+		} catch {
+			meldung = 'Suche gerade nicht erreichbar.';
+		}
+	}
+
+	function uebernehmen(/** @type {(typeof treffer)[number]} */ t) {
+		ort.lat = Number(Number(t.lat).toFixed(5));
+		ort.lng = Number(Number(t.lon).toFixed(5));
+		if (t.address?.country) ort.country = t.address.country;
+		if (!ort.name) ort.name = t.display_name.split(',')[0];
+		gefunden = t.display_name;
+		treffer = [];
+	}
 
 	$effect(() => {
 		if (auth.isAdmin && auth.aal === 'aal2') laden();
 	});
 
 	async function laden() {
-		const { data } = await supabase.from('entries').select('*').order('created_at', { ascending: false });
-		liste = data ?? [];
+		const { data } = await supabase.from('places').select('id, name, status').order('name');
+		orte = data ?? [];
 	}
 
-	async function speichern(/** @type {SubmitEvent} */ e) {
+	async function anlegen(/** @type {SubmitEvent} */ e) {
 		e.preventDefault();
-		if (!aktuell) return;
-		meldung = 'Speichert …';
-		const { id, ...felder } = aktuell;
-		// Neuer Eintrag: erst anlegen, damit es eine id für den Foto-Pfad gibt
-		const antwort = id
-			? await supabase.from('entries').update(felder).eq('id', id).select().single()
-			: await supabase.from('entries').insert(felder).select().single();
-		if (antwort.error) {
-			meldung = antwort.error.message;
-			return;
-		}
-		/** @type {Eintrag} */
-		let eintrag = antwort.data;
+		const { error } = await supabase.from('places').insert({
+			...ort,
+			visited_from: ort.visited_from || null,
+			visited_to: ort.visited_to || null
+		});
+		meldung = error ? error.message : 'Ort angelegt.';
+		laden();
+	}
 
-		const datei = dateien?.[0];
-		if (datei) {
+	async function veroeffentlichen(/** @type {string} */ id, /** @type {string} */ status) {
+		await supabase.from('places').update({ status }).eq('id', id);
+		laden();
+	}
+
+	async function hochladen(/** @type {SubmitEvent} */ e) {
+		e.preventDefault();
+		if (!gewaehlt || !dateien?.length) return;
+		let nr = 0;
+		for (const datei of dateien) {
+			nr++;
+			meldung = `Foto ${nr} von ${dateien.length} …`;
 			const blob = await verkleinern(datei);
-			const pfad = `${eintrag.section_id}/${eintrag.id}/titel.jpg`;
-			const hoch = await supabase.storage.from('fotos').upload(pfad, blob, { contentType: 'image/jpeg', upsert: true });
+			const pfad = `reisen/${gewaehlt}/${crypto.randomUUID()}.jpg`;
+			const hoch = await supabase.storage.from('fotos').upload(pfad, blob, { contentType: 'image/jpeg' });
 			if (hoch.error) {
-				meldung = 'Foto-Upload fehlgeschlagen: ' + hoch.error.message;
+				meldung = hoch.error.message;
 				return;
 			}
-			await supabase.from('entries').update({ cover_path: pfad }).eq('id', eintrag.id);
+			await supabase.from('place_photos').insert({ place_id: gewaehlt, path: pfad, sort: nr });
 		}
-		meldung = 'Gespeichert.';
-		aktuell = null;
+		meldung = 'Fotos hochgeladen.';
 		dateien = undefined;
-		laden();
-	}
-
-	async function loeschen(/** @type {Eintrag} */ e) {
-		if (!confirm(`„${e.title}“ wirklich löschen?`)) return;
-		if (e.cover_path) await supabase.storage.from('fotos').remove([e.cover_path]);
-		await supabase.from('entries').delete().eq('id', e.id);
-		laden();
 	}
 </script>
 
-<h1>Einträge verwalten</h1>
+<h1>Orte verwalten</h1>
 
 {#if !auth.isAdmin || auth.aal !== 'aal2'}
 	<p>Nur für Admins mit Zwei-Faktor-Anmeldung.</p>
-{:else if aktuell}
-	<form onsubmit={speichern}>
-		<label>Bereich
-			<select bind:value={aktuell.section_id} disabled={!!aktuell.id}>
-				{#each bereiche as b (b.route)}<option value={b.route.slice(1)}>{b.titel}</option>{/each}
-			</select>
-		</label>
-		<label>Titel <input bind:value={aktuell.title} maxlength="120" required /></label>
-		<label>Datum <input type="date" bind:value={aktuell.entry_date} /></label>
-		<label>Text <textarea bind:value={aktuell.body} rows="8"></textarea></label>
-		<label>Titelbild <input type="file" accept="image/*" bind:files={dateien} /></label>
-		<label>Status
-			<select bind:value={aktuell.status}>
-				<option value="draft">Entwurf (nur für Admins sichtbar)</option>
-				<option value="published">Veröffentlicht</option>
-			</select>
-		</label>
-		<button>Speichern</button>
-		<button type="button" onclick={() => (aktuell = null)}>Abbrechen</button>
-	</form>
 {:else}
-	<button onclick={() => (aktuell = leer())}>Neuer Eintrag</button>
-	<table>
-		<thead><tr><th>Titel</th><th>Bereich</th><th>Status</th><th></th></tr></thead>
-		<tbody>
-			{#each liste as e (e.id)}
-				<tr>
-					<td>{e.title}</td>
-					<td>{e.section_id}</td>
-					<td>{e.status === 'published' ? 'veröffentlicht' : 'Entwurf'}</td>
-					<td>
-						<button onclick={() => (aktuell = { ...e })}>Bearbeiten</button>
-						<button class="gefahr" onclick={() => loeschen(e)}>Löschen</button>
-					</td>
-				</tr>
-			{/each}
-		</tbody>
-	</table>
+	<h2>Neuer Ort</h2>
+	<form onsubmit={anlegen}>
+		<label>Name <input bind:value={ort.name} required /></label>
+		<label>Land <input bind:value={ort.country} required /></label>
+		<label>Adresse oder Ort suchen
+			<span class="suche">
+				<input bind:value={suche} placeholder="z. B. Fushimi Inari, Kyoto"
+					onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); suchen(); } }} />
+				<button type="button" onclick={suchen}>Suchen</button>
+			</span>
+		</label>
+		{#if treffer.length}
+			<ul class="treffer">
+				{#each treffer as t (t.lat + t.lon)}
+					<li><button type="button" class="chip" onclick={() => uebernehmen(t)}>Übernehmen</button> {t.display_name}</li>
+				{/each}
+			</ul>
+		{/if}
+		{#if gefunden}<p class="gefunden">Gewählt: {gefunden}</p>{/if}
+		<small>Suche: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende</small>
+		<details>
+			<summary>Koordinaten von Hand anpassen</summary>
+			<label>Breitengrad <input type="number" step="any" bind:value={ort.lat} required /></label>
+			<label>Längengrad <input type="number" step="any" bind:value={ort.lng} required /></label>
+		</details>
+		<label>Von <input type="date" bind:value={ort.visited_from} /></label>
+		<label>Bis <input type="date" bind:value={ort.visited_to} /></label>
+		<label>Bericht <textarea bind:value={ort.report} rows="6"></textarea></label>
+		<button>Anlegen (als Entwurf)</button>
+	</form>
+
+	<h2>Fotos hinzufügen</h2>
+	<form onsubmit={hochladen}>
+		<label>Ort
+			<select bind:value={gewaehlt} required>
+				<option value="" disabled>bitte wählen</option>
+				{#each orte as o (o.id)}<option value={o.id}>{o.name}</option>{/each}
+			</select>
+		</label>
+		<label>Fotos <input type="file" accept="image/*" multiple bind:files={dateien} /></label>
+		<button>Hochladen</button>
+	</form>
+
+	<h2>Orte</h2>
+	<ul>
+		{#each orte as o (o.id)}
+			<li>
+				{o.name} · {o.status === 'published' ? 'veröffentlicht' : 'Entwurf'}
+				<button class="chip" onclick={() => veroeffentlichen(o.id, o.status === 'published' ? 'draft' : 'published')}>
+					{o.status === 'published' ? 'Zurückziehen' : 'Veröffentlichen'}
+				</button>
+			</li>
+		{/each}
+	</ul>
 {/if}
 {#if meldung}<p role="status">{meldung}</p>{/if}
+
+<style>
+	.suche { display: flex; gap: 0.5rem; }
+	.suche input { flex: 1; }
+	.treffer { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.25rem; }
+	.gefunden { margin: 0; }
+</style>
