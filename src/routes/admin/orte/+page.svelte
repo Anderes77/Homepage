@@ -4,9 +4,9 @@
 	import { verkleinern } from '#lib/bild.js';
 	import OrtWahl from '#lib/OrtWahl.svelte';
 
-	/** @type {{ id: string, name: string, status: string }[]} */
+	/** @type {{ id: string, name: string, status: string, kind: string }[]} */
 	let orte = $state([]);
-	let ort = $state({ name: '', country: 'Japan', lat: 35.0, lng: 135.0, visited_from: '', visited_to: '', report: '', status: 'draft' });
+	let ort = $state({ kind: 'visited', name: '', country: 'Japan', lat: 35.0, lng: 135.0, visited_from: '', visited_to: '', report: '', status: 'draft' });
 	let gewaehlt = $state('');
 	/** @type {FileList | undefined} */
 	let dateien = $state();
@@ -46,7 +46,7 @@
 	});
 
 	async function laden() {
-		const { data } = await supabase.from('places').select('id, name, status').order('name');
+		const { data } = await supabase.from('places').select('id, name, status, kind').order('name');
 		orte = data ?? [];
 	}
 
@@ -112,6 +112,12 @@
 {:else}
 	<h2>Neuer Ort</h2>
 	<form onsubmit={anlegen}>
+		<label>Art
+			<select bind:value={ort.kind}>
+				<option value="visited">Besucht</option>
+				<option value="wish">Wunschziel</option>
+			</select>
+		</label>
 		<label>Name <input bind:value={ort.name} required /></label>
 		<label>Land <input bind:value={ort.country} required /></label>
 		<label>Adresse oder Ort suchen
@@ -158,7 +164,7 @@
 	<ul>
 		{#each orte as o (o.id)}
 			<li>
-				{o.name} · {o.status === 'published' ? 'veröffentlicht' : 'Entwurf'}
+				{o.name}{o.kind === 'wish' ? ' (Wunschziel)' : ''} · {o.status === 'published' ? 'veröffentlicht' : 'Entwurf'}
 				<button class="chip" onclick={() => veroeffentlichen(o.id, o.status === 'published' ? 'draft' : 'published')}>
 					{o.status === 'published' ? 'Zurückziehen' : 'Veröffentlichen'}
 				</button>
