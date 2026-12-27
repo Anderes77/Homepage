@@ -18,6 +18,7 @@
 	/** @type {{ display_name: string, lat: string, lon: string, address?: { country?: string } }[]} */
 	let treffer = $state([]);
 	let gefunden = $state('');
+	let vomGlobus = $state(false);
 
 	async function suchen() {
 		if (suche.trim().length < 3) return;
@@ -51,6 +52,7 @@
 		if (!p.has('lat') || !p.has('lng') || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
 		ort.lat = lat;
 		ort.lng = lng;
+		vomGlobus = true;
 		try {
 			const url = new URL('https://nominatim.openstreetmap.org/reverse');
 			url.search = new URLSearchParams({ lat: String(lat), lon: String(lng), format: 'jsonv2', zoom: '10', 'accept-language': 'de' }).toString();
@@ -60,6 +62,7 @@
 			if (t.address?.country) ort.country = t.address.country;
 			if (!ort.name) ort.name = t.name || t.address?.city || t.address?.town || t.address?.village || '';
 			gefunden = t.display_name ?? '';
+			suche = gefunden;
 		} catch {
 			// ohne Vorschlag weiter, Koordinaten sind schon eingetragen
 		}
@@ -144,7 +147,10 @@
 		</label>
 		<label>Name <input bind:value={ort.name} required /></label>
 		<label>Land <input bind:value={ort.country} required /></label>
-		<label>Adresse oder Ort suchen
+		{#if vomGlobus}
+			<p class="globus-hinweis">Vom Globus übernommen: Eine Adresssuche ist nicht nötig. Name und Land sind vorgeschlagen, bei Bedarf ändern und unten auf „Anlegen“ klicken.</p>
+		{/if}
+		<label>Adresse oder Ort suchen (optional)
 			<span class="suche">
 				<input bind:value={suche} placeholder="z. B. Fushimi Inari, Kyoto"
 					onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); suchen(); } }} />
@@ -204,4 +210,5 @@
 	.suche input { flex: 1; }
 	.treffer { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.25rem; }
 	.gefunden { margin: 0; }
+	.globus-hinweis { margin: 0; padding: 0.5rem 0.75rem; border-radius: 8px; border: 1px solid var(--akzent); }
 </style>
