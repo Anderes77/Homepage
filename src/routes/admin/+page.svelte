@@ -1,107 +1,156 @@
 <script>
 	import { supabase } from '#lib/supabase.js';
 	import { auth } from '#lib/auth.svelte.js';
-	import { resolve } from '$app/paths';
+	import { verkleinern } from '#lib/bild.js';
 
-	/** @type {{ id: string, email: string, display_name: string, groups: string[] }[]} */
-	let nutzer = $state([]);
-	/** @type {{ id: string, slug: string, name: string }[]} */
-	let gruppen = $state([]);
-	/** @type {{ code: string, note: string | null, expires_at: string, used_at: string | null, groups: { name: string } | null }[]} */
-	let einladungen = $state([]);
-	let neueGruppe = $state('');
-	let notiz = $state('');
-	let link = $state('');
+	/** @type {{ id: string, name: string, status: string }[]} */
+	let orte = $state([]);
+	let ort = $state({ name: '', country: 'Japan', lat: 35.0, lng: 135.0, visited_from: '', visited_to: '', report: '', status: 'draft' });
+	let gewaehlt = $state('');
+	/** @type {FileList | undefined} */
+	let dateien = $state();
 	let meldung = $state('');
 
-	async function laden() {
-		const [u, g, i] = await Promise.all([
-			supabase.rpc('admin_list_users'),
-			supabase.from('groups').select('id, slug, name').order('name'),
-			supabase.from('invites').select('code, note, expires_at, used_at, groups(name)').order('created_at', { ascending: false })
-		]);
-		meldung = u.error?.message ?? '';
-		nutzer = u.data ?? [];
-		gruppen = g.data ?? [];
-		einladungen = /** @type {any} */ (i.data) ?? [];
-		neueGruppe ||= gruppen[0]?.id ?? '';
+	// Adresssuche über Nominatim (OpenStreetMap). Nur auf Klick, keine Autovervollständigung (Nutzungsregeln).
+	let suche = $state('');
+	/** @type {{ display_name: string, lat: string, lon: string, address?: { country?: string } }[]} */
+	let treffer = $state([]);
+	let gefunden = $state('');
+
+	async function suchen() {
+		if (suche.trim().length < 3) return;
+		const url = new URL('https://nominatim.openstreetmap.org/search');
+		url.search = new URLSearchParams({ q: suche, format: 'jsonv2', addressdetails: '1', limit: '5', 'accept-language': 'de' }).toString();
+		meldung = 'Suche …';
+		try {
+			const antwort = await fetch(url);
+			treffer = antwort.ok ? await antwort.json() : [];
+			meldung = treffer.length ? '' : 'Nichts gefunden. Anders schreiben, zum Beispiel mit Stadt und Land.';
+		} catch {
+			meldung = 'Suche gerade nicht erreichbar.';
+		}
 	}
 
-	// Laden, sobald feststeht, dass man Admin mit Zwei-Faktor ist
+	function uebernehmen(/** @type {(typeof treffer)[number]} */ t) {
+		ort.lat = Number(Number(t.lat).toFixed(5));
+		ort.lng = Number(Number(t.lon).toFixed(5));
+		if (t.address?.country) ort.country = t.address.country;
+		if (!ort.name) ort.name = t.display_name.split(',')[0];
+		gefunden = t.display_name;
+		treffer = [];
+	}
+
 	$effect(() => {
 		if (auth.isAdmin && auth.aal === 'aal2') laden();
 	});
 
-	async function einladen(/** @type {SubmitEvent} */ e) {
+	async function laden() {
+		const { data } = await supabase.from('places').select('id, name, status').order('name');
+		orte = data ?? [];
+	}
+
+	async function anlegen(/** @type {SubmitEvent} */ e) {
 		e.preventDefault();
-		const { data: code, error } = await supabase.rpc('create_invite', { p_group: neueGruppe, p_days: 14, p_note: notiz || null });
-		if (error) {
-			meldung = error.message;
-			return;
-		}
-		link = location.origin + resolve('/registrieren') + '?code=' + code;
-		notiz = '';
+		const { error } = await supabase.from('places').insert({
+			...ort,
+			visited_from: ort.visited_from || null,
+			visited_to: ort.visited_to || null
+		});
+		meldung = error ? error.message : 'Ort angelegt.';
 		laden();
 	}
 
-	async function entfernen(/** @type {string} */ userId, /** @type {string} */ gruppenName) {
-		const gruppe = gruppen.find((g) => g.name === gruppenName);
-		if (!gruppe || !confirm(`Zugang zu „${gruppenName}“ wirklich entziehen?`)) return;
-		await supabase.from('memberships').delete().eq('user_id', userId).eq('group_id', gruppe.id);
+	async function veroeffentlichen(/** @type {string} */ id, /** @type {string} */ status) {
+		await supabase.from('places').update({ status }).eq('id', id);
 		laden();
+	}
+
+	async function hochladen(/** @type {SubmitEvent} */ e) {
+		e.preventDefault();
+		if (!gewaehlt || !dateien?.length) return;
+		let nr = 0;
+		for (const datei of dateien) {
+			nr++;
+			meldung = `Foto ${nr} von ${dateien.length} …`;
+			const blob = await verkleinern(datei);
+			const pfad = `reisen/${gewaehlt}/${crypto.randomUUID()}.jpg`;
+			const hoch = await supabase.storage.from('fotos').upload(pfad, blob, { contentType: 'image/jpeg' });
+			if (hoch.error) {
+				meldung = hoch.error.message;
+				return;
+			}
+			await supabase.from('place_photos').insert({ place_id: gewaehlt, path: pfad, sort: nr });
+		}
+		meldung = 'Fotos hochgeladen.';
+		dateien = undefined;
 	}
 </script>
 
-<h1>Admin</h1>
+<h1>Orte verwalten</h1>
 
-{#if !auth.isAdmin}
-	<p>Kein Zugriff.</p>
-{:else if auth.aal !== 'aal2'}
-	<p>Für den Admin-Bereich brauchst du die Zwei-Faktor-Anmeldung. Richte sie unter <a href={resolve('/konto')}>Konto</a> ein und melde dich neu an.</p>
+{#if !auth.isAdmin || auth.aal !== 'aal2'}
+	<p>Nur für Admins mit Zwei-Faktor-Anmeldung.</p>
 {:else}
-	<p><a href={resolve('/admin/eintraege')}>Einträge verwalten</a> · <a href={resolve('/admin/orte')}>Orte verwalten</a></p>
+	<h2>Neuer Ort</h2>
+	<form onsubmit={anlegen}>
+		<label>Name <input bind:value={ort.name} required /></label>
+		<label>Land <input bind:value={ort.country} required /></label>
+		<label>Adresse oder Ort suchen
+			<span class="suche">
+				<input bind:value={suche} placeholder="z. B. Fushimi Inari, Kyoto"
+					onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); suchen(); } }} />
+				<button type="button" onclick={suchen}>Suchen</button>
+			</span>
+		</label>
+		{#if treffer.length}
+			<ul class="treffer">
+				{#each treffer as t (t.lat + t.lon)}
+					<li><button type="button" class="chip" onclick={() => uebernehmen(t)}>Übernehmen</button> {t.display_name}</li>
+				{/each}
+			</ul>
+		{/if}
+		{#if gefunden}<p class="gefunden">Gewählt: {gefunden}</p>{/if}
+		<small>Suche: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende</small>
+		<details>
+			<summary>Koordinaten von Hand anpassen</summary>
+			<label>Breitengrad <input type="number" step="any" bind:value={ort.lat} required /></label>
+			<label>Längengrad <input type="number" step="any" bind:value={ort.lng} required /></label>
+		</details>
+		<label>Von <input type="date" bind:value={ort.visited_from} /></label>
+		<label>Bis <input type="date" bind:value={ort.visited_to} /></label>
+		<label>Bericht <textarea bind:value={ort.report} rows="6"></textarea></label>
+		<button>Anlegen (als Entwurf)</button>
+	</form>
 
-	<h2>Einladen</h2>
-	<form onsubmit={einladen}>
-		<label>Gruppe
-			<select bind:value={neueGruppe}>
-				{#each gruppen as g (g.id)}<option value={g.id}>{g.name}</option>{/each}
+	<h2>Fotos hinzufügen</h2>
+	<form onsubmit={hochladen}>
+		<label>Ort
+			<select bind:value={gewaehlt} required>
+				<option value="" disabled>bitte wählen</option>
+				{#each orte as o (o.id)}<option value={o.id}>{o.name}</option>{/each}
 			</select>
 		</label>
-		<label>Notiz (nur für euch) <input bind:value={notiz} placeholder="z. B. Tante Erna" /></label>
-		<button>Einladung erzeugen</button>
+		<label>Fotos <input type="file" accept="image/*" multiple bind:files={dateien} /></label>
+		<button>Hochladen</button>
 	</form>
-	{#if link}
-		<p>Diesen Link schickst du der Person, er gilt 14 Tage und einmal:</p>
-		<p><code>{link}</code></p>
-	{/if}
 
-	<h2>Offene und benutzte Einladungen</h2>
+	<h2>Orte</h2>
 	<ul>
-		{#each einladungen as i (i.code)}
+		{#each orte as o (o.id)}
 			<li>
-				{i.note ?? 'ohne Notiz'} · {i.groups?.name} ·
-				{i.used_at ? 'benutzt' : `gültig bis ${new Date(i.expires_at).toLocaleDateString('de-DE')}`}
+				{o.name} · {o.status === 'published' ? 'veröffentlicht' : 'Entwurf'}
+				<button class="chip" onclick={() => veroeffentlichen(o.id, o.status === 'published' ? 'draft' : 'published')}>
+					{o.status === 'published' ? 'Zurückziehen' : 'Veröffentlichen'}
+				</button>
 			</li>
 		{/each}
 	</ul>
-
-	<h2>Gäste</h2>
-	<table>
-		<thead><tr><th>Name</th><th>E-Mail</th><th>Gruppen</th></tr></thead>
-		<tbody>
-			{#each nutzer as n (n.id)}
-				<tr>
-					<td>{n.display_name}</td>
-					<td>{n.email}</td>
-					<td>
-						{#each n.groups as g (g)}
-							<button class="chip" onclick={() => entfernen(n.id, g)} title="Zugang entziehen">{g} ✕</button>
-						{/each}
-					</td>
-				</tr>
-			{/each}
-		</tbody>
-	</table>
-	{#if meldung}<p role="alert">{meldung}</p>{/if}
 {/if}
+{#if meldung}<p role="status">{meldung}</p>{/if}
+
+<style>
+	.suche { display: flex; gap: 0.5rem; }
+	.suche input { flex: 1; }
+	.treffer { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.25rem; }
+	.gefunden { margin: 0; }
+</style>
