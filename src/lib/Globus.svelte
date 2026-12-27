@@ -1,6 +1,7 @@
 <script>
 	import { onMount } from 'svelte';
 	import 'maplibre-gl/dist/maplibre-gl.css';
+	import { STIL, deutscheNamen, ladeMaplibre } from '#lib/karte.js';
 
 	/** @typedef {{ id: string, name: string, lat: number, lng: number }} Ort */
 	/** @type {{ orte: Ort[], onwahl: (ort: Ort) => void }} */
@@ -23,16 +24,19 @@
 		let abgebrochen = false;
 
 		// Erst im Browser laden: beim Build (prerender) gibt es kein WebGL
-		import('maplibre-gl').then((maplibregl) => {
+		ladeMaplibre().then((maplibregl) => {
 			if (abgebrochen || !container) return;
 			karte = new maplibregl.Map({
 				container,
-				style: 'https://tiles.openfreemap.org/styles/liberty',
+				style: STIL,
 				center: [138, 36],
-				zoom: 1.6
+				zoom: 2.2
 			});
 			karte.addControl(new maplibregl.NavigationControl());
-			karte.on('style.load', () => karte.setProjection({ type: 'globe' }));
+			karte.on('style.load', () => {
+				karte.setProjection({ type: 'globe' });
+				deutscheNamen(karte);
+			});
 
 			for (const ort of orte) {
 				const el = document.createElement('button');
