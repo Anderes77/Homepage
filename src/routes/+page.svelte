@@ -2,6 +2,7 @@
 	import { bereiche } from '#lib/bereiche.js';
 	import { auth } from '#lib/auth.svelte.js';
 	import { resolve } from '$app/paths';
+	import Countdown from '#lib/Countdown.svelte';
 
 	let sichtbar = $derived(bereiche.filter((b) => auth.sections.includes(b.route.slice(1))));
 </script>
@@ -15,6 +16,8 @@
 {:else if !auth.isMember && !auth.isAdmin}
 	<p>Dein Konto ist noch keiner Gruppe zugeordnet. Bitte wende dich an Sebastian.</p>
 {:else}
+	<!-- Nur für Gruppen, die Reisen sehen dürfen (Freunde sehen keine Reisepläne) -->
+	{#if auth.sections.includes('reisen')}<Countdown />{/if}
 	<p>Schön, dass du da bist. Wähle einen Bereich:</p>
 	<div class="kacheln">
 		{#each sichtbar as b (b.route)}
