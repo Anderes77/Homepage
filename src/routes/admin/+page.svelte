@@ -59,7 +59,7 @@
 {:else if auth.aal !== 'aal2'}
 	<p>Für den Admin-Bereich brauchst du die Zwei-Faktor-Anmeldung. Richte sie unter <a href={resolve('/konto')}>Konto</a> ein und melde dich neu an.</p>
 {:else}
-	<p><a href={resolve('/admin/eintraege')}>Einträge verwalten</a> · <a href={resolve('/admin/orte')}>Orte verwalten</a></p>
+		<p><a href={resolve('/admin/eintraege')}>Einträge verwalten</a> · <a href={resolve('/admin/orte')}>Orte verwalten</a> · <a href={resolve('/admin/notizen')}>Notizen</a></p>
 
 	<h2>Einladen</h2>
 	<form onsubmit={einladen}>

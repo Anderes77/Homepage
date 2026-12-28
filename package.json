@@ -26,6 +26,8 @@
 	},
 	"dependencies": {
 		"@supabase/supabase-js": "^2.121.0",
-		"maplibre-gl": "^6.23.1"
+		"dompurify": "^3.5.2",
+		"maplibre-gl": "^6.23.1",
+		"marked": "^18.4.4"
 	}
 }
