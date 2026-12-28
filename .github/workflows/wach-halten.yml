@@ -1,0 +1,29 @@
+# Etappe 12: Seite wach halten
+# Ruft alle 3 Tage die Funktion ping() in Supabase auf, damit das Projekt im Free-Plan nicht pausiert.
+# Nutzt dieselben Repository-Variablen wie deploy.yml (keine Secrets nötig, der Publishable Key ist öffentlich).
+name: Seite wach halten
+
+on:
+  schedule:
+    # Minute 17 statt zur vollen Stunde: GitHub verzögert Zeitpläne zur vollen Stunde oft (Zeit in UTC)
+    - cron: '17 4 */3 * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Supabase anpingen
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          antwort=$(curl --fail-with-body --silent --show-error -X POST "$SUPABASE_URL/rest/v1/rpc/ping" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{}')
+          echo "Antwort von Supabase: $antwort"
+          test "$antwort" = "1"
