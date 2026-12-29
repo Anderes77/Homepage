@@ -110,6 +110,26 @@
 			karte.on('zoom', symboleZeigen);
 			symboleZeigen();
 
+			// Nur für Admins (onneu wird nur dann übergeben): Rechtsklick → neuen Ort hier anlegen
+			if (onneu) {
+				const neu = onneu;
+				karte.on('contextmenu', (/** @type {any} */ e) => {
+					const knopf = document.createElement('button');
+					knopf.type = 'button';
+					knopf.className = 'neu-knopf';
+					knopf.textContent = '+ Neuer Ort hier';
+					// Ohne weißen Kasten: nur der Knopf schwebt über der Stelle (Aussehen unten im style-Block)
+					const popup = new maplibregl.Popup({ closeButton: false, className: 'neu-popup', offset: 8 })
+						.setLngLat(e.lngLat)
+						.setDOMContent(knopf)
+						.addTo(karte);
+					knopf.addEventListener('click', () => {
+						popup.remove();
+						neu(Number(e.lngLat.lat.toFixed(5)), Number(e.lngLat.lng.toFixed(5)));
+					});
+				});
+			}
+
 			for (const ort of orte) {
 				const el = document.createElement('button');
 				// Wunschziele bekommen einen eigenen Pin (weiß mit gestricheltem Ring)
