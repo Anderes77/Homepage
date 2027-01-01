@@ -5,6 +5,7 @@
 	import { onMount } from 'svelte';
 	import OrtWahl from '#lib/OrtWahl.svelte';
 	import { VERKEHR } from '#lib/verkehr.js';
+	import WayfarerPruefen from '#lib/WayfarerPruefen.svelte';
 
 	/** @type {{ id: string, name: string, status: string, kind: string, trip: string | null, travel_mode: string | null }[]} */
 	let orte = $state([]);
@@ -213,6 +214,7 @@
 {#if !auth.isAdmin || auth.aal !== 'aal2'}
 	<p>Nur für Admins mit Zwei-Faktor-Anmeldung.</p>
 {:else}
+	<WayfarerPruefen onfertig={laden} />
 	<h2 id="ort-formular">{bearbeitet ? `Ort bearbeiten: ${ort.name}` : 'Neuer Ort'}</h2>
 	<form onsubmit={speichern}>
 		{#if vomGlobus}
