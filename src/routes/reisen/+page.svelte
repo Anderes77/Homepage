@@ -8,7 +8,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 
-	/** @typedef {{ id: string, name: string, country: string, lat: number, lng: number, kind: string, trip: string | null, travel_mode: string | null, visited_from: string | null, visited_to: string | null, report: string, place_photos: { path: string, caption: string, sort: number }[] }} Ort */
+	/** @typedef {{ id: string, name: string, country: string, lat: number, lng: number, kind: string, trip: string | null, travel_mode: string | null, route: [number, number][] | null, route_key: string | null, visited_from: string | null, visited_to: string | null, report: string, place_photos: { path: string, caption: string, sort: number }[] }} Ort */
 
 	/** @type {Ort[]} */
 	let orte = $state([]);
@@ -23,7 +23,7 @@
 		if (!auth.session) return;
 		supabase
 			.from('places')
-			.select('id, name, country, lat, lng, kind, trip, travel_mode, visited_from, visited_to, report, place_photos(path, caption, sort)')
+			.select('id, name, country, lat, lng, kind, trip, travel_mode, route, route_key, visited_from, visited_to, report, place_photos(path, caption, sort)')
 			.order('visited_from')
 			.then(({ data }) => {
 				orte = /** @type {Ort[]} */ (data ?? []);
@@ -69,6 +69,11 @@
 						{VERKEHR[m].symbol} {VERKEHR[m].name}
 					{/each}
 				</p>
+				<!-- Pflichthinweis der Dienste, mit denen die Strecken berechnet werden -->
+				<p class="quelle">
+					Strecken berechnet mit OSRM und Overpass, Daten © OpenStreetMap-Mitwirkende ·
+					<a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noopener noreferrer">Karte verbessern</a>
+				</p>
 			{/if}
 		</div>
 		<aside>
@@ -102,6 +107,7 @@
 	.art { font-weight: 700; color: var(--akzent); margin-top: -0.5rem; }
 	.tipp { font-size: 0.9rem; margin: 0.5rem 0 0; }
 	.legende { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; }
+	.quelle { font-size: 0.8rem; color: light-dark(#666, #999); }
 	.punkt { display: inline-block; width: 14px; height: 14px; border-radius: 50%; }
 	.punkt.besucht { background: #d7263d; border: 2px solid #fff; box-shadow: 0 0 0 1px #999; }
 	.strich { display: inline-block; width: 22px; border-top-width: 3px; margin-left: 0.8rem; }

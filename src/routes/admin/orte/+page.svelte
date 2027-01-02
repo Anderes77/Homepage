@@ -6,6 +6,7 @@
 	import OrtWahl from '#lib/OrtWahl.svelte';
 	import { VERKEHR } from '#lib/verkehr.js';
 	import WayfarerPruefen from '#lib/WayfarerPruefen.svelte';
+	import { berechneStrecke, streckenListe, streckenSchluessel, warten } from '#lib/strecke.js';
 
 	/** @type {{ id: string, name: string, status: string, kind: string, trip: string | null, travel_mode: string | null }[]} */
 	let orte = $state([]);
@@ -81,6 +82,41 @@
 	async function laden() {
 		const { data } = await supabase.from('places').select('id, name, status, kind, trip, travel_mode').order('name');
 		orte = data ?? [];
+		streckenAktualisieren();
+	}
+
+	// Echte Strecken: fehlende oder veraltete Strecken berechnen und beim Zielort speichern.
+	// Läuft nach jedem Laden der Liste, rechnet aber nur, wo der Schlüssel nicht mehr passt.
+	// alle = true rechnet jede Strecke neu (Knopf „Alle Strecken neu berechnen“).
+	let rechnet = $state(false);
+	async function streckenAktualisieren(alle = false) {
+		if (rechnet) return;
+		rechnet = true;
+		const { data, error } = await supabase.from('places').select('id, name, lat, lng, kind, trip, visited_from, travel_mode, route_key');
+		if (error || !data) {
+			meldung = 'Strecken: ' + (error?.message ?? 'keine Daten');
+			rechnet = false;
+			return;
+		}
+		const offen = streckenListe(data).filter(
+			(s) => s.modus !== 'unbekannt' && (alle || s.nach.route_key !== streckenSchluessel(s.von, s.nach, s.modus))
+		);
+		/** @type {string[]} */
+		const hinweise = [];
+		for (const [i, s] of offen.entries()) {
+			meldung = `Berechne Strecke ${i + 1} von ${offen.length}: ${s.von.name} → ${s.nach.name} …`;
+			const e = await berechneStrecke(s.von, s.nach, s.modus);
+			if (e.hinweis) hinweise.push(`${s.von.name} → ${s.nach.name}: ${e.hinweis}`);
+			// Nur endgültige Ergebnisse speichern; bei Netzwerkfehlern beim nächsten Mal neu versuchen
+			if (e.endgueltig) {
+				const schluessel = streckenSchluessel(s.von, s.nach, s.modus);
+				const { error: fehler } = await supabase.from('places').update({ route: e.route, route_key: schluessel }).eq('id', s.nach.id);
+				if (fehler) hinweise.push(`${s.nach.name}: ${fehler.message}`);
+			}
+			await warten(1100); // OSRM: höchstens eine Anfrage pro Sekunde
+		}
+		if (offen.length) meldung = hinweise.length ? 'Strecken aktualisiert. Hinweise: ' + hinweise.join(' · ') : 'Strecken aktualisiert.';
+		rechnet = false;
 	}
 
 	// Vorhandene Reisen als Vorschläge für das Feld „Reise“
@@ -288,6 +324,10 @@
 	</form>
 
 	<h2>Orte</h2>
+	<p>
+		<button class="chip" onclick={() => streckenAktualisieren(true)} disabled={rechnet}>Alle Strecken neu berechnen</button>
+		<small>Strecken: OSRM und Overpass, Daten © OpenStreetMap-Mitwirkende</small>
+	</p>
 	<ul>
 		{#each orte as o (o.id)}
 			<li>

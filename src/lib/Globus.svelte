@@ -3,8 +3,9 @@
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { STIL, deutscheNamen, ladeMaplibre } from '#lib/karte.js';
 	import { VERKEHR, UNBEKANNT } from '#lib/verkehr.js';
+	import { streckenSchluessel } from '#lib/strecke.js';
 
-	/** @typedef {{ id: string, name: string, lat: number, lng: number, kind?: string, trip?: string | null, visited_from?: string | null, travel_mode?: string | null }} Ort */
+	/** @typedef {{ id: string, name: string, lat: number, lng: number, kind?: string, trip?: string | null, visited_from?: string | null, travel_mode?: string | null, route?: [number, number][] | null, route_key?: string | null }} Ort */
 	/** @type {{ orte: Ort[], onwahl: (ort: Ort) => void, onneu?: (lat: number, lng: number) => void }} */
 	let { orte, onwahl, onneu } = $props();
 
@@ -35,6 +36,23 @@
 			}
 		}
 		return liste;
+	}
+
+	/**
+	 * Gespeicherte Strecke, wenn sie noch zu Start, Ziel und Verkehrsmittel passt, sonst die gerade Linie.
+	 * @param {{ von: Ort, nach: Ort, modus: string }} s
+	 * @returns {[number, number][]}
+	 */
+	function linie(s) {
+		const r = s.nach.route;
+		if (r && r.length >= 2 && s.nach.route_key === streckenSchluessel(s.von, s.nach, s.modus)) return r;
+		return [[s.von.lng, s.von.lat], [s.nach.lng, s.nach.lat]];
+	}
+
+	/** Mitte einer Linie für das Symbol (bei der geraden Linie genau die Hälfte) */
+	function mitte(/** @type {[number, number][]} */ l) {
+		if (l.length === 2) return /** @type {[number, number]} */ ([(l[0][0] + l[1][0]) / 2, (l[0][1] + l[1][1]) / 2]);
+		return l[Math.floor(l.length / 2)];
 	}
 
 	onMount(() => {
@@ -73,7 +91,7 @@
 						features: liste.map((s) => ({
 							type: 'Feature',
 							properties: { modus: s.modus },
-							geometry: { type: 'LineString', coordinates: [[s.von.lng, s.von.lat], [s.nach.lng, s.nach.lat]] }
+							geometry: { type: 'LineString', coordinates: linie(s) }
 						}))
 					}
 				});
@@ -102,7 +120,7 @@
 				el.className = 'verkehr';
 				el.textContent = v.symbol;
 				el.title = v.name;
-				symbole.push(new maplibregl.Marker({ element: el }).setLngLat([(s.von.lng + s.nach.lng) / 2, (s.von.lat + s.nach.lat) / 2]).addTo(karte));
+				symbole.push(new maplibregl.Marker({ element: el }).setLngLat(mitte(linie(s))).addTo(karte));
 			}
 			const symboleZeigen = () => {
 				for (const m of symbole) m.getElement().style.display = karte.getZoom() >= 5 ? '' : 'none';
