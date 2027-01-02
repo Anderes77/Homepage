@@ -14,7 +14,7 @@
 	$effect(() => {
 		const id = auth.session?.user.id;
 		if (!id) return;
-		supabase.from('profiles').select('display_name').eq('id', id).single()
+		supabase.from('profiles').select('display_name').eq('id', id).maybeSingle()
 			.then(({ data }) => { name = data?.display_name ?? ''; });
 	});
 
@@ -22,8 +22,13 @@
 		e.preventDefault();
 		const id = auth.session?.user.id;
 		if (!id) return;
-		const { error } = await supabase.from('profiles').update({ display_name: name.trim() }).eq('id', id);
-		meldung = error ? 'Speichern fehlgeschlagen.' : 'Gespeichert.';
+		const neu = name.trim();
+		// .select('id') liefert die geänderten Zeilen zurück. RLS meldet keinen Fehler,
+		// wenn keine Zeile passt (zum Beispiel ohne Profil), dann ist die Liste einfach leer.
+		const { data, error } = await supabase.from('profiles').update({ display_name: neu }).eq('id', id).select('id');
+		const ok = !error && (data?.length ?? 0) > 0;
+		meldung = ok ? 'Gespeichert.' : 'Speichern fehlgeschlagen.';
+		if (ok) auth.displayName = neu; // Begrüßung auf der Startseite gleich mit ändern
 	}
 
 	async function abmelden() {
