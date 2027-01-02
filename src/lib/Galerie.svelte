@@ -1,8 +1,10 @@
 <script>
-	/** @type {{ bilder: { url: string, caption: string }[], onschliessen: () => void }} */
-	let { bilder, onschliessen } = $props();
+	import { untrack } from 'svelte';
+	/** @type {{ bilder: { url: string, caption: string }[], start?: number, onschliessen: () => void }} */
+	let { bilder, start = 0, onschliessen } = $props();
 
-	let index = $state(0);
+	// Startbild nur beim Öffnen übernehmen, danach blättert die Galerie selbst
+	let index = $state(untrack(() => start));
 	let aktuell = $derived(bilder[index]);
 
 	const weiter = () => (index = (index + 1) % bilder.length);
